@@ -17,10 +17,25 @@ MPA = "<:MPA:1556905103087243274>"
 OASM = "<:OASM:1560244617255976981>"
 OAC = "<:OAC:1559140783146278962>"
 
+GIF_URL = (
+    "https://media.discordapp.net/attachments/1458081776223129780/"
+    "1579308780770959360/"
+    "JOIN_THE_MILLITARY_POLICE_ACADEMY_NOW_20261129_194253_0000-1.gif"
+    "?ex=6b175d6b&is=6b160beb"
+    "&hm=d9f02394c3cf1f1f364f8e40dd3a6cc332825e45bd976fa866c58a897695bc5a"
+)
+
 EMOJIS = [
     "✅", "🫡", "📌", "☑️", "🟢",
     "⚔️", "🎖️", "🏅", "🔰", "📢",
-    "⭐", "🔥", "💪", "🛡️", "✔️"
+    "⭐", "🔥", "💪", "🛡️", "✔️",
+    "📚", "📝", "🎯", "🏆", "🚔",
+    "👮", "🫡", "💯", "✨", "🔵",
+    "🟡", "⚡", "📍", "📋", "🗂️",
+    "🤝", "🧭", "🪖", "🚨", "🏛️",
+    "📖", "✍️", "🔒", "🛡️", "🎗️",
+    "🌟", "💼", "📣", "☑️", "🟩",
+    "🏁", "🦅", "🫡", "🎓", "⚜️"
 ]
 
 
@@ -34,11 +49,11 @@ def load_json(filename, default):
         return json.load(file)
 
 
-def save_state(state):
-    path = BASE / "state.json"
+def save_json(filename, data):
+    path = BASE / filename
 
     path.write_text(
-        json.dumps(state, indent=2) + "\n",
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8"
     )
 
@@ -91,7 +106,7 @@ def main():
         f"ACTIVITY CHECK\n\n"
         f"<@&{ROLE_ID}>\n\n"
         f"{date_text}\n\n"
-        f"# MPA #{number}\n\n"
+        f"[# MPA #{number}]({GIF_URL})\n\n"
         f"***{phrase}*** "
         f"{MPA} | MILITARY POLICE ACADEMY | {OAC}\n\n"
         f'"{verse["text"]}"\n'
@@ -122,9 +137,7 @@ def main():
             print("Discord response:", response.status)
 
     except HTTPError as error:
-        details = error.read().decode(
-            "utf-8", "replace"
-        )
+        details = error.read().decode("utf-8", "replace")
 
         print("DISCORD WEBHOOK ERROR")
         print("HTTP Status:", error.code)
@@ -136,12 +149,29 @@ def main():
         print("CONNECTION ERROR:", str(error))
         return 1
 
+    # Record successful activity check
+    history = load_json("activity_history.json", [])
+
+    history.append({
+        "activity_number": number,
+        "date": today,
+        "date_display": date_text,
+        "phrase": phrase,
+        "verse_reference": verse["reference"],
+        "verse_text": verse["text"],
+        "emoji": emoji,
+        "posted": True
+    })
+
+    # Update daily posting state
     state["last_posted_date"] = today
     state["activity_number"] = number
 
-    save_state(state)
+    save_json("activity_history.json", history)
+    save_json("state.json", state)
 
     print(f"Successfully posted MPA #{number}")
+    print("Activity history updated.")
     print("Philippine date:", date_text)
 
     return 0
