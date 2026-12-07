@@ -12,23 +12,31 @@ BASE = Path(__file__).parent
 TIMEZONE = ZoneInfo("Asia/Manila")
 
 ROLE_ID = "1553240377031655486"
+
 MPA = "<:MPA:1556905103087243274>"
 OASM = "<:OASM:1560244617255976981>"
 OAC = "<:OAC:1559140783146278962>"
 
-EMOJIS = ["✅", "🫡", "📌", "☑️", "🟢", "⚔️"]
+EMOJIS = [
+    "✅", "🫡", "📌", "☑️", "🟢",
+    "⚔️", "🎖️", "🏅", "🔰", "📢",
+    "⭐", "🔥", "💪", "🛡️", "✔️"
+]
 
 
 def load_json(filename, default):
     path = BASE / filename
+
     if not path.exists():
         return default
+
     with open(path, "r", encoding="utf-8") as file:
         return json.load(file)
 
 
 def save_state(state):
     path = BASE / "state.json"
+
     path.write_text(
         json.dumps(state, indent=2) + "\n",
         encoding="utf-8"
@@ -39,7 +47,7 @@ def main():
     webhook = os.getenv("DISCORD_WEBHOOK_URL")
 
     if not webhook:
-        print("Missing DISCORD_WEBHOOK_URL secret.")
+        print("ERROR: DISCORD_WEBHOOK_URL secret is missing.")
         return 1
 
     now = datetime.now(TIMEZONE)
@@ -47,27 +55,36 @@ def main():
 
     state = load_json(
         "state.json",
-        {"last_posted_date": None, "activity_number": 0}
+        {
+            "last_posted_date": None,
+            "activity_number": 0
+        }
     )
 
-    if state["last_posted_date"] == today:
+    if state.get("last_posted_date") == today:
         print("Today's activity check was already posted.")
         return 0
 
     phrases = load_json("phrases.json", [])
     verses = load_json("verses.json", [])
 
-    if not phrases or not verses:
-        print("Missing phrases or Bible verses.")
+    if not phrases:
+        print("ERROR: phrases.json is empty or missing.")
         return 1
 
-    number = state["activity_number"] + 1
+    if not verses:
+        print("ERROR: verses.json is empty or missing.")
+        return 1
+
+    number = state.get("activity_number", 0) + 1
 
     phrase = random.choice(phrases)
     verse = random.choice(verses)
     emoji = random.choice(EMOJIS)
 
-    date_text = now.strftime("%B %-d %Y, %-I:%M %p, %A")
+    date_text = now.strftime(
+        "%B %-d %Y, %-I:%M %p, %A"
+    )
 
     message = (
         f"# {MPA} | MILITARY POLICE ACADEMY | {OASM}\n\n"
@@ -75,7 +92,8 @@ def main():
         f"<@&{ROLE_ID}>\n\n"
         f"{date_text}\n\n"
         f"# MPA #{number}\n\n"
-        f"***{phrase}*** {MPA} | MILITARY POLICE ACADEMY | {OAC}\n\n"
+        f"***{phrase}*** "
+        f"{MPA} | MILITARY POLICE ACADEMY | {OAC}\n\n"
         f'"{verse["text"]}"\n'
         f"— {verse['reference']}\n\n"
         f"React with {emoji} for attendance."
@@ -92,7 +110,10 @@ def main():
     request = Request(
         webhook,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "MPA-Activity-Check/1.0"
+        },
         method="POST"
     )
 
@@ -100,15 +121,29 @@ def main():
         with urlopen(request, timeout=30) as response:
             print("Discord response:", response.status)
 
-    except (HTTPError, URLError, TimeoutError) as error:
-        print("Webhook failed:", error)
+    except HTTPError as error:
+        details = error.read().decode(
+            "utf-8", "replace"
+        )
+
+        print("DISCORD WEBHOOK ERROR")
+        print("HTTP Status:", error.code)
+        print("Error Details:", details)
+
+        return 1
+
+    except (URLError, TimeoutError) as error:
+        print("CONNECTION ERROR:", str(error))
         return 1
 
     state["last_posted_date"] = today
     state["activity_number"] = number
+
     save_state(state)
 
     print(f"Successfully posted MPA #{number}")
+    print("Philippine date:", date_text)
+
     return 0
 
 
