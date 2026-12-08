@@ -30,12 +30,12 @@ EMOJIS = [
     "⚔️", "🎖️", "🏅", "🔰", "📢",
     "⭐", "🔥", "💪", "🛡️", "✔️",
     "📚", "📝", "🎯", "🏆", "🚔",
-    "👮", "🫡", "💯", "✨", "🔵",
-    "🟡", "⚡", "📍", "📋", "🗂️",
-    "🤝", "🧭", "🪖", "🚨", "🏛️",
-    "📖", "✍️", "🔒", "🛡️", "🎗️",
-    "🌟", "💼", "📣", "☑️", "🟩",
-    "🏁", "🦅", "🫡", "🎓", "⚜️"
+    "👮", "💯", "✨", "🔵", "🟡",
+    "⚡", "📍", "📋", "🗂️", "🤝",
+    "🧭", "🪖", "🚨", "🏛️", "📖",
+    "✍️", "🔒", "🎗️", "🌟", "💼",
+    "📣", "🟩", "🏁", "🦅", "🎓",
+    "⚜️"
 ]
 
 
@@ -56,6 +56,75 @@ def save_json(filename, data):
         json.dumps(data, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8"
     )
+
+
+def generate_ai_phrase(fallback_phrases):
+    api_key = os.getenv("OPENAI_API_KEY")
+
+    if not api_key:
+        print("OpenAI API key missing. Using fallback phrase.")
+        return random.choice(fallback_phrases)
+
+    payload = {
+        "model": "gpt-6-luna",
+        "instructions": (
+            "You write original motivational messages for a "
+            "Military Police Academy. Focus on discipline, "
+            "integrity, leadership, teamwork, responsibility, "
+            "commitment, and professionalism. "
+            "Keep the message under 25 words. "
+            "Return only the motivational message."
+        ),
+        "input": (
+            "Generate one fresh, professional motivational "
+            "message for today's academy activity check."
+        ),
+        "max_output_tokens": 100
+    }
+
+    request = Request(
+        "https://api.openai.com/v1/responses",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}"
+        },
+        method="POST"
+    )
+
+    try:
+        with urlopen(request, timeout=45) as response:
+            result = json.loads(
+                response.read().decode("utf-8")
+            )
+
+        for item in result.get("output", []):
+            if item.get("type") != "message":
+                continue
+
+            for content in item.get("content", []):
+                if content.get("type") == "output_text":
+                    phrase = content.get("text", "").strip()
+
+                    if phrase:
+                        print("OpenAI generated today's message.")
+                        return phrase
+
+        print("OpenAI returned no usable message.")
+
+    except HTTPError as error:
+        details = error.read().decode("utf-8", "replace")
+        print("OPENAI API ERROR:", error.code)
+        print("Details:", details)
+
+    except (URLError, TimeoutError, ValueError) as error:
+        print("OPENAI CONNECTION ERROR:", str(error))
+
+    except Exception as error:
+        print("OPENAI ERROR:", str(error))
+
+    print("Using fallback motivational phrase.")
+    return random.choice(fallback_phrases)
 
 
 def main():
@@ -93,7 +162,7 @@ def main():
 
     number = state.get("activity_number", 0) + 1
 
-    phrase = random.choice(phrases)
+    phrase = generate_ai_phrase(phrases)
     verse = random.choice(verses)
     emoji = random.choice(EMOJIS)
 
