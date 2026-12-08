@@ -2,7 +2,7 @@ name: MPA Daily Activity Check
 
 on:
   schedule:
-  - cron: "0,5,10,15,20,25,30 16 * * *"
+    - cron: "0,5,10,15,20,25,30 16 * * *"
 
   workflow_dispatch:
 
@@ -25,6 +25,7 @@ jobs:
       - name: Run MPA Activity Check
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: python main.py
 
       - name: Save Activity Check History
